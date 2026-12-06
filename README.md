@@ -36,13 +36,32 @@ const products = await getDb().collection('products').find().toArray();
 
 `npm run check` calls `mongoConnect()` four times (three at once, one later) and prints how many times the driver actually connected. It should be 1.
 
+## Structure
+
+- `models/product.js`: the `Product` class. `save()` inserts a new product, or updates one when it was built with an id. It also has static `fetchAll()`, `findById(id)` and `deleteById(id)`.
+- `controllers/shop.js`: read-only handlers for customers.
+- `controllers/admin.js`: create, list, update and delete.
+
 ## Endpoints
+
+Shop:
+
+| Method | Path |
+|---|---|
+| GET | `/products` |
+| GET | `/products/:productId` |
+
+Admin:
 
 | Method | Path | Body |
 |---|---|---|
-| GET | `/health` | |
-| GET | `/products` | |
-| GET | `/products/:id` | |
-| POST | `/products` | `{ "title": "Pen", "price": 2.5, "description": "" }` |
-| PUT | `/products/:id` | same as POST |
-| DELETE | `/products/:id` | |
+| GET | `/admin/products` | |
+| POST | `/admin/products` | `{ "title": "Pen", "price": 2.5, "description": "", "imageUrl": "" }` (JSON or form) |
+| PUT | `/admin/products/:productId` | same as POST |
+| DELETE | `/admin/products/:productId` | |
+
+`GET /health` pings the database.
+
+## Viewing the data
+
+Open MongoDB Compass, connect to `mongodb://127.0.0.1:27017`, then open `shop` › `products`.

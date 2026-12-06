@@ -2,19 +2,22 @@ require('dotenv').config();
 
 const express = require('express');
 const { mongoConnect, getDb, closeConnection } = require('./util/database');
-const productRoutes = require('./routes/productRoutes');
+const shopRoutes = require('./routes/shop');
+const adminRoutes = require('./routes/admin');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
 
 app.get('/health', async (req, res) => {
   await getDb().command({ ping: 1 });
   res.json({ ok: true });
 });
 
-app.use('/products', productRoutes);
+app.use('/admin', adminRoutes);
+app.use(shopRoutes);
 
 app.use((req, res) => res.status(404).json({ message: 'Not found' }));
 

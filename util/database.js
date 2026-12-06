@@ -7,8 +7,6 @@ let client;
 let db;
 let connecting;
 
-// Connects once. Every later call (even ones made while the first is still
-// in flight) gets the same promise, so we never open a second pool.
 function mongoConnect() {
   if (db) return Promise.resolve(db);
   if (!connecting) {

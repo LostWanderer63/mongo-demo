@@ -1,4 +1,3 @@
-// Shows that the client is created once, however many times mongoConnect is called.
 require('dotenv').config();
 
 const { MongoClient } = require('mongodb');

@@ -41,7 +41,7 @@ const products = await getDb().collection('products').find().toArray();
 - `models/product.js`: the `Product` class. `save()` inserts a new product, or updates one when it was built with an id. It also has static `fetchAll()`, `findById(id)` and `deleteById(id)`.
 - `controllers/shop.js`: read-only handlers for customers.
 - `controllers/admin.js`: create, list, update and delete.
-- `models/user.js`: the `User` class. `save()` inserts a user, and static `findUserById(userId)` looks one up. `email` has a unique index.
+- `models/user.js`: the `User` class. `save()` inserts a user and static `findUserById(userId)` looks one up. Cart methods: `addToCart(userId, productId)` raises the quantity if the product is already in the cart (found with `findIndex`) or adds it, `getCart(userId)` loads every cart product with one `$in` query, and `deleteFromCart(userId, productId)` saves a filtered cart without that product. `email` has a unique index.
 
 ## Endpoints
 
@@ -67,6 +67,9 @@ Users:
 |---|---|---|
 | POST | `/users` | `{ "name": "Asha Rao", "email": "asha@example.com" }` |
 | GET | `/users/:userId` | |
+| GET | `/users/:userId/cart` | returns cart items with product details and `quantity` |
+| POST | `/users/:userId/cart` | `{ "productId": "..." }`: adds 1; same product again raises its `quantity`, other items stay |
+| DELETE | `/users/:userId/cart/:productId` | removes that product (any quantity), returns the updated cart |
 
 A stored user looks like this:
 

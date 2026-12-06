@@ -16,7 +16,6 @@ class Product {
     this._id = id ? toObjectId(id) : undefined;
   }
 
-  // Inserts a new product, or overwrites the fields of an existing one.
   async save() {
     const { _id, ...fields } = this;
     if (_id) {

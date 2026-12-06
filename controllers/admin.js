@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Product = require('../models/product');
 
 function readProduct(body) {
@@ -21,14 +22,14 @@ function readProduct(body) {
 }
 
 exports.getProducts = async (req, res) => {
-  const products = await Product.fetchAll();
+  const products = await Product.find().sort({ createdAt: -1 });
   res.json(products);
 };
 
 exports.createProduct = async (req, res) => {
   const { data, error } = readProduct(req.body);
   if (error) return res.status(400).json({ message: error });
-  const product = await new Product(data).save();
+  const product = await Product.create(data);
   res.status(201).json(product);
 };
 
@@ -36,13 +37,18 @@ exports.updateProduct = async (req, res) => {
   const { data, error } = readProduct(req.body);
   if (error) return res.status(400).json({ message: error });
   const { productId } = req.params;
-  if (!(await Product.findById(productId))) return res.status(404).json({ message: 'Product not found' });
-  await new Product(data, productId).save();
-  res.json(await Product.findById(productId));
+  if (!mongoose.isValidObjectId(productId)) return res.status(404).json({ message: 'Product not found' });
+
+  const product = await Product.findByIdAndUpdate(productId, data, { returnDocument: 'after', runValidators: true });
+  if (!product) return res.status(404).json({ message: 'Product not found' });
+  res.json(product);
 };
 
 exports.deleteProduct = async (req, res) => {
-  const deleted = await Product.deleteById(req.params.productId);
-  if (!deleted) return res.status(404).json({ message: 'Product not found' });
+  const { productId } = req.params;
+  if (!mongoose.isValidObjectId(productId)) return res.status(404).json({ message: 'Product not found' });
+
+  const product = await Product.findByIdAndDelete(productId);
+  if (!product) return res.status(404).json({ message: 'Product not found' });
   res.status(204).end();
 };

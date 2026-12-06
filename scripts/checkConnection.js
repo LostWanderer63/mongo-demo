@@ -1,20 +1,20 @@
 require('dotenv').config();
 
-const { MongoClient } = require('mongodb');
+const mongoose = require('mongoose');
 const { mongoConnect, getDb, closeConnection } = require('../util/database');
 
 let created = 0;
-const originalConnect = MongoClient.prototype.connect;
-MongoClient.prototype.connect = function (...args) {
+const originalConnect = mongoose.connect.bind(mongoose);
+mongoose.connect = (...args) => {
   created += 1;
-  return originalConnect.apply(this, args);
+  return originalConnect(...args);
 };
 
 async function main() {
   const results = await Promise.all([mongoConnect(), mongoConnect(), mongoConnect()]);
   const later = await mongoConnect();
 
-  console.log('connect() calls on the driver:', created);
+  console.log('mongoose.connect() calls:', created);
   console.log('same db object every time:', results.every((db) => db === later) && later === getDb());
 
   await closeConnection();

@@ -1,6 +1,17 @@
+const mongoose = require('mongoose');
 const User = require('../models/user');
 const Product = require('../models/product');
 const { renderOrdersPage } = require('../views/orders');
+const { renderShopPage } = require('../views/shop');
+const { renderCartPage } = require('../views/cart');
+const { renderUsersPage } = require('../views/users');
+
+const fromForm = (req) => Boolean(req.is('application/x-www-form-urlencoded'));
+
+function fail(req, res, status, message) {
+  if (fromForm(req) || req.method === 'GET') return res.status(status).send(message);
+  return res.status(status).json({ message });
+}
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -26,47 +37,69 @@ exports.getUser = async (req, res) => {
 };
 
 exports.addToCart = async (req, res) => {
-  const { userId } = req.params;
   const { productId } = req.body || {};
+  const product = mongoose.isValidObjectId(productId) ? await Product.findById(productId) : null;
+  if (!product) return fail(req, res, 404, 'Product not found');
 
-  const product = await Product.findById(productId);
-  if (!product) return res.status(404).json({ message: 'Product not found' });
+  const user = await User.findUserById(req.params.userId);
+  if (!user) return fail(req, res, 404, 'User not found');
 
-  const cart = await User.addToCart(userId, productId);
-  if (!cart) return res.status(404).json({ message: 'User not found' });
-  res.json(cart);
+  await user.addToCart(product._id);
+  if (fromForm(req)) return res.redirect(`/users/${user._id}/cart/page`);
+  res.json(user.cart);
 };
 
 exports.getCart = async (req, res) => {
-  const cart = await User.getCart(req.params.userId);
-  if (!cart) return res.status(404).json({ message: 'User not found' });
-  res.json(cart);
+  const user = await User.findUserById(req.params.userId);
+  if (!user) return res.status(404).json({ message: 'User not found' });
+  res.json(await user.getCart());
 };
 
 exports.deleteFromCart = async (req, res) => {
-  const { userId, productId } = req.params;
+  const user = await User.findUserById(req.params.userId);
+  if (!user) return fail(req, res, 404, 'User not found');
 
-  const updatedCart = await User.deleteFromCart(userId, productId);
-  if (!updatedCart) return res.status(404).json({ message: 'User not found' });
-  res.json(await User.getCart(userId));
+  await user.removeFromCart(req.params.productId);
+  if (req.method === 'POST') return res.redirect(`/users/${user._id}/cart/page`);
+  res.json(await user.getCart());
 };
 
 exports.createOrder = async (req, res) => {
-  const result = await User.addOrder(req.params.userId);
-  if (!result) return res.status(404).json({ message: 'User not found' });
-  if (result.error) return res.status(400).json({ message: result.error });
-  res.status(201).json(result.order);
+  const user = await User.findUserById(req.params.userId);
+  if (!user) return fail(req, res, 404, 'User not found');
+
+  const order = await user.addOrder();
+  if (fromForm(req)) return res.redirect(`/users/${user._id}/orders/page`);
+  if (!order) return res.status(400).json({ message: 'Cart is empty' });
+  res.status(201).json(order);
 };
 
 exports.getOrders = async (req, res) => {
-  const orders = await User.getOrders(req.params.userId);
-  if (!orders) return res.status(404).json({ message: 'User not found' });
-  res.json(orders);
+  const user = await User.findUserById(req.params.userId);
+  if (!user) return res.status(404).json({ message: 'User not found' });
+  res.json(await user.getOrders());
+};
+
+exports.getUsersPage = async (req, res) => {
+  const users = await User.find().sort({ name: 1 });
+  res.send(renderUsersPage(users));
+};
+
+exports.getShopPage = async (req, res) => {
+  const user = await User.findUserById(req.params.userId);
+  if (!user) return fail(req, res, 404, 'User not found');
+  const products = await Product.find().sort({ createdAt: -1 });
+  res.send(renderShopPage(user, products));
+};
+
+exports.getCartPage = async (req, res) => {
+  const user = await User.findUserById(req.params.userId);
+  if (!user) return fail(req, res, 404, 'User not found');
+  res.send(renderCartPage(user, await user.getCart()));
 };
 
 exports.getOrdersPage = async (req, res) => {
   const user = await User.findUserById(req.params.userId);
-  if (!user) return res.status(404).send('User not found');
-  const orders = await User.getOrders(req.params.userId);
-  res.send(renderOrdersPage(user, orders));
+  if (!user) return fail(req, res, 404, 'User not found');
+  res.send(renderOrdersPage(user, await user.getOrders()));
 };

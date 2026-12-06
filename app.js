@@ -5,6 +5,7 @@ const { mongoConnect, getDb, closeConnection } = require('./util/database');
 const shopRoutes = require('./routes/shop');
 const adminRoutes = require('./routes/admin');
 const userRoutes = require('./routes/users');
+const users = require('./controllers/users');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -17,6 +18,7 @@ app.get('/health', async (req, res) => {
   res.json({ ok: true });
 });
 
+app.get('/', users.getUsersPage);
 app.use('/admin', adminRoutes);
 app.use('/users', userRoutes);
 app.use(shopRoutes);

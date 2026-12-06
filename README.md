@@ -1,6 +1,6 @@
 # mongodb-backend
 
-Small Express API backed by MongoDB, using the official `mongodb` driver (no Mongoose).
+Small Express API backed by MongoDB, using Mongoose.
 
 ## Setup
 
@@ -18,31 +18,41 @@ docker run -d --name mongo -p 27017:27017 mongo:8
 
 For Atlas, paste the `mongodb+srv://...` string into `MONGO_URI`.
 
-## Reusing one client
+## Connecting with Mongoose
 
-Opening a `MongoClient` is expensive: it does DNS lookups, TLS and auth, and it starts a connection pool. The app should do that once and share it. That logic lives in [`util/database.js`](util/database.js):
+Connecting is expensive: DNS lookups, TLS, auth and a connection pool. The app does it once and shares it. That logic lives in [`util/database.js`](util/database.js):
 
-- `mongoConnect()` creates the client the first time and keeps the connected `db` in module scope. Node caches modules, so every file that requires `util/database` sees the same variables.
-- While the first connect is still running, other callers get the same pending promise instead of starting a second client. If it fails, the promise is cleared so the next call can retry.
-- `getDb()` returns the stored `db` synchronously. It throws if `mongoConnect()` hasn't finished, which catches the "forgot to connect" mistake straight away.
-- `closeConnection()` closes the pool on shutdown (Ctrl+C).
+- `mongoConnect()` calls `mongoose.connect()` the first time. While that is still running, other callers get the same pending promise instead of connecting again. If it fails, the promise is cleared so the next call can retry.
+- `getDb()` returns `mongoose.connection.db`, the native database behind Mongoose. It throws if `mongoConnect()` hasn't finished, which catches the "forgot to connect" mistake straight away.
+- `closeConnection()` calls `mongoose.disconnect()` on shutdown (Ctrl+C).
 
-`app.js` awaits `mongoConnect()` once before `listen()`. Controllers only ever call `getDb()`.
+`app.js` awaits `mongoConnect()` once before `listen()`. Products and users use Mongoose models. Orders are still written with `getDb()`, over the same connection.
 
 ```js
-const { getDb } = require('../util/database');
-const products = await getDb().collection('products').find().toArray();
+const Product = require('../models/product');
+const products = await Product.find();
+const product = await Product.findById(productId);
 ```
 
-`npm run check` calls `mongoConnect()` four times (three at once, one later) and prints how many times the driver actually connected. It should be 1.
+`npm run check` calls `mongoConnect()` four times (three at once, one later) and prints how many times `mongoose.connect()` actually ran. It should be 1.
 
 ## Structure
 
-- `models/product.js`: the `Product` class. `save()` inserts a new product, or updates one when it was built with an id. It also has static `fetchAll()`, `findById(id)` and `deleteById(id)`.
-- `controllers/shop.js`: read-only handlers for customers.
-- `controllers/admin.js`: create, list, update and delete.
-- `views/orders.js`: builds the orders page HTML. Product titles are escaped.
-- `models/user.js`: the `User` class. `save()` inserts a user and static `findUserById(userId)` looks one up. Cart methods: `addToCart(userId, productId)` raises the quantity if the product is already in the cart (found with `findIndex`) or adds it, `getCart(userId)` loads every cart product with one `$in` query, and `deleteFromCart(userId, productId)` saves a filtered cart without that product. `addOrder(userId)` copies the cart's products into the `orders` collection with the user's `_id` and name, then empties the cart. `getOrders(userId)` finds orders by `user._id`. `email` has a unique index.
+- `models/product.js`: the Mongoose `Product` model. The schema requires `title` and a `price` of 0 or more, defaults `description` and `imageUrl` to `''`, and adds `createdAt` and `updatedAt`. It is stored in the `products` collection.
+- `controllers/shop.js`: read-only handlers for customers: `Product.find()` for all products, newest first, and `Product.findById()` for one.
+- `controllers/admin.js`: create, list, update and delete with `Product.create`, `find`, `findByIdAndUpdate` and `findByIdAndDelete`.
+- `views/`: page HTML. `layout.js` has the shared nav and styles; `users.js`, `shop.js`, `cart.js` and `orders.js` build each page.
+- `models/user.js`: the Mongoose `User` model. The schema requires `name` and a unique, lowercase `email`, and holds `cart.items` as `{ productId, quantity }` where `productId` refers to `Product`. Static `findUserById(userId)` looks a user up. Instance methods: `addToCart(productId)` raises the quantity if the product is already in the cart (found with `findIndex`) or adds it, `getCart()` fills in product details with `populate`, `removeFromCart(productId)` saves a filtered cart, and `clearCart()` empties it. `addOrder()` copies the cart's products into the `orders` collection with the user's `_id` and name, then clears the cart. `getOrders()` finds orders by `user._id`.
+
+## Pages
+
+Start the server and open http://localhost:3000. Pick a user, then:
+
+- **Shop** (`/users/:userId/shop`): every product with an **Add to cart** button. Clicking it adds the product and opens the cart.
+- **Cart** (`/users/:userId/cart/page`): items, quantities and total, a **Delete** button per item and an **Order now** button. Ordering opens the orders page.
+- **Orders** (`/users/:userId/orders/page`): past orders with totals, newest first.
+
+The buttons are plain HTML forms. They post to the same routes as the JSON API; when a request comes from a form, the server redirects to the next page instead of returning JSON. HTML forms can't send `DELETE`, so the Delete button posts to `/users/:userId/cart/:productId/delete`. The page HTML is built in `views/`, and every product title and description is escaped.
 
 ## Endpoints
 
@@ -74,6 +84,9 @@ Users:
 | POST | `/users/:userId/orders` | turns the cart into an order and empties the cart. 400 if the cart is empty |
 | GET | `/users/:userId/orders` | lists the user's orders, newest first, and logs them on the server |
 | GET | `/users/:userId/orders/page` | HTML page listing the user's orders with totals |
+| GET | `/users/:userId/shop` | HTML shop page with Add to cart buttons |
+| GET | `/users/:userId/cart/page` | HTML cart page with Delete and Order now buttons |
+| POST | `/users/:userId/cart/:productId/delete` | form version of the cart DELETE; redirects to the cart page |
 
 Users and orders are one to many: each order stores the user's `_id`, so one user can have many orders. A product's details are copied into the order, so later price changes don't alter past orders.
 

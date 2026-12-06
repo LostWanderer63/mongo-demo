@@ -41,6 +41,7 @@ const products = await getDb().collection('products').find().toArray();
 - `models/product.js`: the `Product` class. `save()` inserts a new product, or updates one when it was built with an id. It also has static `fetchAll()`, `findById(id)` and `deleteById(id)`.
 - `controllers/shop.js`: read-only handlers for customers.
 - `controllers/admin.js`: create, list, update and delete.
+- `models/user.js`: the `User` class. `save()` inserts a user, and static `findUserById(userId)` looks one up. `email` has a unique index.
 
 ## Endpoints
 
@@ -59,6 +60,25 @@ Admin:
 | POST | `/admin/products` | `{ "title": "Pen", "price": 2.5, "description": "", "imageUrl": "" }` (JSON or form) |
 | PUT | `/admin/products/:productId` | same as POST |
 | DELETE | `/admin/products/:productId` | |
+
+Users:
+
+| Method | Path | Body |
+|---|---|---|
+| POST | `/users` | `{ "name": "Asha Rao", "email": "asha@example.com" }` |
+| GET | `/users/:userId` | |
+
+A stored user looks like this:
+
+```json
+{
+  "_id": "6b15749767a5895fc71d8cc1",
+  "name": "Asha Rao",
+  "email": "asha@example.com",
+  "cart": { "items": [] },
+  "createdAt": "2026-12-06T14:43:35.961Z"
+}
+```
 
 `GET /health` pings the database.
 

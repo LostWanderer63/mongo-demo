@@ -4,6 +4,7 @@ const express = require('express');
 const { mongoConnect, getDb, closeConnection } = require('./util/database');
 const shopRoutes = require('./routes/shop');
 const adminRoutes = require('./routes/admin');
+const userRoutes = require('./routes/users');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -17,6 +18,7 @@ app.get('/health', async (req, res) => {
 });
 
 app.use('/admin', adminRoutes);
+app.use('/users', userRoutes);
 app.use(shopRoutes);
 
 app.use((req, res) => res.status(404).json({ message: 'Not found' }));

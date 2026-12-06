@@ -41,7 +41,8 @@ const products = await getDb().collection('products').find().toArray();
 - `models/product.js`: the `Product` class. `save()` inserts a new product, or updates one when it was built with an id. It also has static `fetchAll()`, `findById(id)` and `deleteById(id)`.
 - `controllers/shop.js`: read-only handlers for customers.
 - `controllers/admin.js`: create, list, update and delete.
-- `models/user.js`: the `User` class. `save()` inserts a user and static `findUserById(userId)` looks one up. Cart methods: `addToCart(userId, productId)` raises the quantity if the product is already in the cart (found with `findIndex`) or adds it, `getCart(userId)` loads every cart product with one `$in` query, and `deleteFromCart(userId, productId)` saves a filtered cart without that product. `email` has a unique index.
+- `views/orders.js`: builds the orders page HTML. Product titles are escaped.
+- `models/user.js`: the `User` class. `save()` inserts a user and static `findUserById(userId)` looks one up. Cart methods: `addToCart(userId, productId)` raises the quantity if the product is already in the cart (found with `findIndex`) or adds it, `getCart(userId)` loads every cart product with one `$in` query, and `deleteFromCart(userId, productId)` saves a filtered cart without that product. `addOrder(userId)` copies the cart's products into the `orders` collection with the user's `_id` and name, then empties the cart. `getOrders(userId)` finds orders by `user._id`. `email` has a unique index.
 
 ## Endpoints
 
@@ -70,6 +71,11 @@ Users:
 | GET | `/users/:userId/cart` | returns cart items with product details and `quantity` |
 | POST | `/users/:userId/cart` | `{ "productId": "..." }`: adds 1; same product again raises its `quantity`, other items stay |
 | DELETE | `/users/:userId/cart/:productId` | removes that product (any quantity), returns the updated cart |
+| POST | `/users/:userId/orders` | turns the cart into an order and empties the cart. 400 if the cart is empty |
+| GET | `/users/:userId/orders` | lists the user's orders, newest first, and logs them on the server |
+| GET | `/users/:userId/orders/page` | HTML page listing the user's orders with totals |
+
+Users and orders are one to many: each order stores the user's `_id`, so one user can have many orders. A product's details are copied into the order, so later price changes don't alter past orders.
 
 A stored user looks like this:
 

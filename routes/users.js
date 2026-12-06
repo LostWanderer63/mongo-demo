@@ -8,5 +8,8 @@ router.get('/:userId', users.getUser);
 router.get('/:userId/cart', users.getCart);
 router.post('/:userId/cart', users.addToCart);
 router.delete('/:userId/cart/:productId', users.deleteFromCart);
+router.get('/:userId/orders', users.getOrders);
+router.get('/:userId/orders/page', users.getOrdersPage);
+router.post('/:userId/orders', users.createOrder);
 
 module.exports = router;

@@ -1,5 +1,6 @@
 const User = require('../models/user');
 const Product = require('../models/product');
+const { renderOrdersPage } = require('../views/orders');
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -48,4 +49,24 @@ exports.deleteFromCart = async (req, res) => {
   const updatedCart = await User.deleteFromCart(userId, productId);
   if (!updatedCart) return res.status(404).json({ message: 'User not found' });
   res.json(await User.getCart(userId));
+};
+
+exports.createOrder = async (req, res) => {
+  const result = await User.addOrder(req.params.userId);
+  if (!result) return res.status(404).json({ message: 'User not found' });
+  if (result.error) return res.status(400).json({ message: result.error });
+  res.status(201).json(result.order);
+};
+
+exports.getOrders = async (req, res) => {
+  const orders = await User.getOrders(req.params.userId);
+  if (!orders) return res.status(404).json({ message: 'User not found' });
+  res.json(orders);
+};
+
+exports.getOrdersPage = async (req, res) => {
+  const user = await User.findUserById(req.params.userId);
+  if (!user) return res.status(404).send('User not found');
+  const orders = await User.getOrders(req.params.userId);
+  res.send(renderOrdersPage(user, orders));
 };

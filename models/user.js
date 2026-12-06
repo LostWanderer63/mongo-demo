@@ -80,6 +80,48 @@ class User {
     await collection().updateOne({ _id: user._id }, { $set: { cart: updatedCart } });
     return updatedCart;
   }
+
+  static async addOrder(userId) {
+    const user = await User.findUserById(userId);
+    if (!user) return null;
+
+    const products = await User.getCart(userId);
+    if (products.length === 0) return { error: 'Cart is empty' };
+
+    const order = {
+      items: products.map((product) => ({
+        product: {
+          _id: product._id,
+          title: product.title,
+          price: product.price,
+          description: product.description,
+          imageUrl: product.imageUrl,
+        },
+        quantity: product.quantity,
+      })),
+      user: { _id: user._id, name: user.name },
+      createdAt: new Date(),
+    };
+
+    const { insertedId } = await getDb().collection('orders').insertOne(order);
+    order._id = insertedId;
+
+    await collection().updateOne({ _id: user._id }, { $set: { cart: { items: [] } } });
+    return { order };
+  }
+
+  static async getOrders(userId) {
+    const user = await User.findUserById(userId);
+    if (!user) return null;
+
+    const orders = await getDb()
+      .collection('orders')
+      .find({ 'user._id': user._id })
+      .sort({ createdAt: -1 })
+      .toArray();
+    console.log(`Orders for user ${userId}:`, JSON.stringify(orders, null, 2));
+    return orders;
+  }
 }
 
 module.exports = User;

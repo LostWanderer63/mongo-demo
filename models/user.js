@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { getDb } = require('../util/database');
+const Order = require('./order');
 
 const userSchema = new mongoose.Schema(
   {
@@ -61,7 +61,7 @@ userSchema.methods.addOrder = async function () {
   const products = await this.getCart();
   if (products.length === 0) return null;
 
-  const order = {
+  const order = await Order.create({
     items: products.map((product) => ({
       product: {
         _id: product._id,
@@ -73,21 +73,14 @@ userSchema.methods.addOrder = async function () {
       quantity: product.quantity,
     })),
     user: { _id: this._id, name: this.name },
-    createdAt: new Date(),
-  };
+  });
 
-  const { insertedId } = await getDb().collection('orders').insertOne(order);
-  order._id = insertedId;
   await this.clearCart();
   return order;
 };
 
 userSchema.methods.getOrders = async function () {
-  const orders = await getDb()
-    .collection('orders')
-    .find({ 'user._id': this._id })
-    .sort({ createdAt: -1 })
-    .toArray();
+  const orders = await Order.find({ 'user._id': this._id }).sort({ createdAt: -1 });
   console.log(`Orders for user ${this._id}:`, JSON.stringify(orders, null, 2));
   return orders;
 };

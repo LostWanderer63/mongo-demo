@@ -26,7 +26,7 @@ Connecting is expensive: DNS lookups, TLS, auth and a connection pool. The app d
 - `getDb()` returns `mongoose.connection.db`, the native database behind Mongoose. It throws if `mongoConnect()` hasn't finished, which catches the "forgot to connect" mistake straight away.
 - `closeConnection()` calls `mongoose.disconnect()` on shutdown (Ctrl+C).
 
-`app.js` awaits `mongoConnect()` once before `listen()`. Products and users use Mongoose models. Orders are still written with `getDb()`, over the same connection.
+`app.js` awaits `mongoConnect()` once before `listen()`. Products, users and orders all use Mongoose models.
 
 ```js
 const Product = require('../models/product');
@@ -41,8 +41,9 @@ const product = await Product.findById(productId);
 - `models/product.js`: the Mongoose `Product` model. The schema requires `title` and a `price` of 0 or more, defaults `description` and `imageUrl` to `''`, and adds `createdAt` and `updatedAt`. It is stored in the `products` collection.
 - `controllers/shop.js`: read-only handlers for customers: `Product.find()` for all products, newest first, and `Product.findById()` for one.
 - `controllers/admin.js`: create, list, update and delete with `Product.create`, `find`, `findByIdAndUpdate` and `findByIdAndDelete`.
+- `models/order.js`: the Mongoose `Order` model. Each order holds `items` (a copy of each product's `_id`, title, price, description and image, plus `quantity`) and `user` (`_id` and `name`), and gets `createdAt` and `updatedAt`. It is stored in the `orders` collection.
 - `views/`: page HTML. `layout.js` has the shared nav and styles; `users.js`, `shop.js`, `cart.js` and `orders.js` build each page.
-- `models/user.js`: the Mongoose `User` model. The schema requires `name` and a unique, lowercase `email`, and holds `cart.items` as `{ productId, quantity }` where `productId` refers to `Product`. Static `findUserById(userId)` looks a user up. Instance methods: `addToCart(productId)` raises the quantity if the product is already in the cart (found with `findIndex`) or adds it, `getCart()` fills in product details with `populate`, `removeFromCart(productId)` saves a filtered cart, and `clearCart()` empties it. `addOrder()` copies the cart's products into the `orders` collection with the user's `_id` and name, then clears the cart. `getOrders()` finds orders by `user._id`.
+- `models/user.js`: the Mongoose `User` model. The schema requires `name` and a unique, lowercase `email`, and holds `cart.items` as `{ productId, quantity }` where `productId` refers to `Product`. Static `findUserById(userId)` looks a user up. Instance methods: `addToCart(productId)` raises the quantity if the product is already in the cart (found with `findIndex`) or adds it, `getCart()` fills in product details with `populate`, `removeFromCart(productId)` saves a filtered cart, and `clearCart()` empties it. `addOrder()` saves the cart's products as an `Order` with the user's `_id` and name, then clears the cart. `getOrders()` finds the user's orders by `user._id`, newest first.
 
 ## Pages
 
